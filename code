@@ -2,51 +2,141 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>I Love You - Particle Art</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Heaven Can Wait - Particle Lyrics</title>
   <style>
     * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
-    body {
+
+    html, body {
+      width: 100%;
+      height: 100%;
       background-color: #050508;
       overflow: hidden;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      touch-action: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+    }
+
+    #canvas {
+      display: block;
+      width: 100vw;
       height: 100vh;
     }
-    canvas {
-      display: block;
-    }
-    #music-btn {
+
+    .top-bar {
       position: fixed;
-      bottom: 25px;
-      right: 25px;
-      background: rgba(255, 42, 85, 0.2);
-      border: 1.5px solid #ff2a55;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 30px;
-      font-size: 14px;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-      box-shadow: 0 0 15px rgba(255, 42, 85, 0.4);
-      transition: all 0.3s ease;
-      z-index: 10;
+      top: env(safe-area-inset-top, 14px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
     }
-    #music-btn:hover {
-      background: rgba(255, 42, 85, 0.5);
-      transform: scale(1.05);
+
+    .pill-btn {
+      background: rgba(255, 42, 85, 0.18);
+      border: 1px solid rgba(255, 77, 109, 0.75);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 14px rgba(255, 42, 85, 0.28);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .controls-dock {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 14px) + 12px);
+      left: 14px;
+      right: 14px;
+      background: rgba(12, 12, 18, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 12px 14px;
+      backdrop-filter: blur(12px);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    #play-btn {
+      background: linear-gradient(135deg, #ff1e56, #ff5d7e);
+      border: none;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #time-readout {
+      font-size: 12px;
+      color: #ffb3c1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #seek-bar {
+      width: 100%;
+      accent-color: #ff2a55;
+      cursor: pointer;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+      text-align: center;
+    }
+
+    #audio-file-input {
+      display: none;
     }
   </style>
 </head>
 <body>
   <canvas id="canvas"></canvas>
-  <button id="music-btn">🎵 Play "Love You" Song</button>
+
+  <div class="top-bar">
+    <button class="pill-btn" id="pick-audio-btn">📁 Select MP3</button>
+    <button class="pill-btn" id="mode-btn">✨ Mode: Auto Sync</button>
+  </div>
+
+  <input type="file" id="audio-file-input" accept="audio/*" />
+
+  <div class="controls-dock">
+    <div class="row">
+      <button id="play-btn">▶ Play</button>
+      <span id="time-readout">00:00 / 00:00</span>
+      <button class="pill-btn" id="next-line-btn" style="padding: 7px 12px; font-size: 12px;">Next Line ⏭</button>
+    </div>
+    <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+    <div class="hint" id="status-hint">Touch screen to scatter particles • Put heaven-can-wait.mp3 beside index.html or tap Select MP3</div>
+  </div>
+
+  <!-- Default local audio path (optional if you place heaven-can-wait.mp3 in same folder) -->
+  <audio id="song-audio" src="heaven-can-wait.mp3" preload="metadata"></audio>
 
   <script>
     const canvas = document.getElementById('canvas');
@@ -55,156 +145,226 @@
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      initTextParticles();
+    // Lyrics lines with estimated timestamps (in seconds). Adjust 'time' to match your exact audio clip!
+    const LYRICS_TIMELINE = [
+      { time: 0, text: 'If the Lord should come for me before I wake' },
+      { time: 4.5, text: "I wouldn't want to go if I can't see your face" },
+      { time: 9.2, text: "Can't hold you close" },
+      { time: 12.2, text: 'What good would Heaven be?' },
+      { time: 16.0, text: "If the angels came for me, I'd tell them no" },
+      { time: 20.8, text: "I don't wanna leave my baby alone" },
+      { time: 25.2, text: "I don't want nobody else to hold you" },
+      { time: 29.8, text: "That's a chance I'll take" },
+      { time: 33.8, text: "Baby, I'll stay, Heaven can wait" }
+    ];
+
+    let currentLineIndex = 0;
+    let autoSyncLyrics = true;
+    let fallbackClock = 0;
+    let lastFrameTime = performance.now();
+
+    const pointer = { x: null, y: null, radius: 75 };
+
+    function setPointer(clientX, clientY) {
+      pointer.x = clientX;
+      pointer.y = clientY;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => setPointer(e.clientX, e.clientY));
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons > 0 || e.pointerType === 'touch') {
+        setPointer(e.clientX, e.clientY);
+      }
+    });
+    canvas.addEventListener('pointerup', () => {
+      pointer.x = null;
+      pointer.y = null;
+    });
+    canvas.addEventListener('pointercancel', () => {
+      pointer.x = null;
+      pointer.y = null;
     });
 
-    // --- 1. TEXT PARTICLE / POINT-LINES EFFECT ("I LOVE YOU") ---
-    let textParticles = [];
-    const mouse = { x: null, y: null, radius: 100 };
+    // Split a lyric line cleanly across mobile portrait lines
+    function wrapLyricText(text, maxCharsPerLine) {
+      const words = text.split(' ');
+      const lines = [];
+      let current = '';
 
-    window.addEventListener('mousemove', (e) => {
-      mouse.x = e.x;
-      mouse.y = e.y;
-    });
+      for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word;
+        if (candidate.length <= maxCharsPerLine) {
+          current = candidate;
+        } else {
+          if (current) lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
 
-    window.addEventListener('touchmove', (e) => {
-      mouse.x = e.touches[0].clientX;
-      mouse.y = e.touches[0].clientY;
-    });
+    // --- 1. POINT-LINES TEXT PARTICLES ---
+    let particles = [];
+    const palette = ['#ff1e56', '#ff4d6d', '#ff8fa3', '#ffffff', '#ff0a54'];
 
-    class TextParticle {
+    class Particle {
       constructor(x, y, color) {
         this.x = Math.random() * width;
         this.y = Math.random() * height;
         this.baseX = x;
         this.baseY = y;
-        this.size = Math.random() * 2 + 1.2;
+        this.size = width < 500 ? Math.random() * 1.6 + 1.0 : Math.random() * 2.1 + 1.2;
         this.color = color;
-        this.density = Math.random() * 30 + 5;
-        this.vx = 0;
-        this.vy = 0;
+        this.seed = Math.random() * 100;
       }
 
       draw() {
         ctx.fillStyle = this.color;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.closePath();
         ctx.fill();
       }
 
-      update() {
-        // Subtle floating jitter like point-line sketches
-        const time = Date.now() * 0.002;
-        const offsetX = Math.sin(time + this.density) * 1.5;
-        const offsetY = Math.cos(time + this.density) * 1.5;
+      update(nowSec) {
+        const jitterX = Math.sin(nowSec * 2.2 + this.seed) * 1.3;
+        const jitterY = Math.cos(nowSec * 2.2 + this.seed) * 1.3;
+        let targetX = this.baseX + jitterX;
+        let targetY = this.baseY + jitterY;
 
-        let targetX = this.baseX + offsetX;
-        let targetY = this.baseY + offsetY;
-
-        // Mouse repulsion interaction
-        if (mouse.x != null && mouse.y != null) {
-          let dx = mouse.x - this.x;
-          let dy = mouse.y - this.y;
-          let distance = Math.sqrt(dx * dx + dy * dy);
-          if (distance < mouse.radius) {
-            let force = (mouse.radius - distance) / mouse.radius;
-            let dirX = (dx / distance) * force * this.density * 0.6;
-            let dirY = (dy / distance) * force * this.density * 0.6;
-            this.x -= dirX;
-            this.y -= dirY;
-            return;
+        if (pointer.x !== null && pointer.y !== null) {
+          const dx = pointer.x - this.x;
+          const dy = pointer.y - this.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < pointer.radius && dist > 0.001) {
+            const force = (pointer.radius - dist) / pointer.radius;
+            targetX -= (dx / dist) * force * 42;
+            targetY -= (dy / dist) * force * 42;
           }
         }
 
-        // Smooth return to target position
-        this.x += (targetX - this.x) * 0.08;
-        this.y += (targetY - this.y) * 0.08;
+        this.x += (targetX - this.x) * 0.11;
+        this.y += (targetY - this.y) * 0.11;
       }
     }
 
-    function initTextParticles() {
-      textParticles = [];
-      const offCanvas = document.createElement('canvas');
-      const offCtx = offCanvas.getContext('2d');
-      offCanvas.width = width;
-      offCanvas.height = height;
+    function buildLyricTargets(lyricText) {
+      const off = document.createElement('canvas');
+      const offCtx = off.getContext('2d');
+      off.width = width;
+      off.height = height;
 
-      const fontSize = Math.min(width * 0.14, 130);
-      offCtx.fillStyle = 'white';
-      offCtx.font = `900 ${fontSize}px "Arial Black", Impact, sans-serif`;
+      const isPortrait = height >= width;
+      const maxChars = isPortrait ? 18 : 34;
+      const wrappedLines = wrapLyricText(lyricText, maxChars);
+
+      const baseFontSize = isPortrait
+        ? Math.min(width * 0.085, 36)
+        : Math.min(width * 0.055, 54);
+      const lineHeight = baseFontSize * 1.32;
+      const totalBlockHeight = wrappedLines.length * lineHeight;
+      const centerY = height * (isPortrait ? 0.44 : 0.48);
+      const startY = centerY - totalBlockHeight / 2 + lineHeight / 2;
+
+      offCtx.fillStyle = '#ffffff';
+      offCtx.font = `800 ${baseFontSize}px "Segoe UI", system-ui, sans-serif`;
       offCtx.textAlign = 'center';
       offCtx.textBaseline = 'middle';
-      offCtx.fillText('I LOVE YOU', width / 2, height / 2);
 
-      const imageData = offCtx.getImageData(0, 0, width, height).data;
-      const gap = width < 600 ? 5 : 7;
+      wrappedLines.forEach((line, idx) => {
+        offCtx.fillText(line, width / 2, startY + idx * lineHeight);
+      });
 
-      const colors = ['#ff1e56', '#ff4d6d', '#ff758f', '#ffffff', '#ff0a54'];
+      const data = offCtx.getImageData(0, 0, width, height).data;
+      const step = isPortrait ? 4 : 5;
+      const targets = [];
 
-      for (let y = 0; y < height; y += gap) {
-        for (let x = 0; x < width; x += gap) {
-          const index = (y * width + x) * 4;
-          const alpha = imageData[index + 3];
+      for (let y = 0; y < height; y += step) {
+        for (let x = 0; x < width; x += step) {
+          const alpha = data[(y * width + x) * 4 + 3];
           if (alpha > 128) {
-            const color = colors[Math.floor(Math.random() * colors.length)];
-            textParticles.push(new TextParticle(x, y, color));
+            targets.push({
+              x,
+              y,
+              color: palette[Math.floor(Math.random() * palette.length)]
+            });
           }
+        }
+      }
+
+      // Morph existing particles smoothly to new target positions
+      if (particles.length === 0) {
+        particles = targets.map((t) => new Particle(t.x, t.y, t.color));
+      } else {
+        for (let i = 0; i < targets.length; i++) {
+          if (i < particles.length) {
+            particles[i].baseX = targets[i].x;
+            particles[i].baseY = targets[i].y;
+            particles[i].color = targets[i].color;
+          } else {
+            const p = new Particle(targets[i].x, targets[i].y, targets[i].color);
+            p.baseX = targets[i].x;
+            p.baseY = targets[i].y;
+            particles.push(p);
+          }
+        }
+        if (particles.length > targets.length) {
+          particles.length = targets.length;
         }
       }
     }
 
-    function connectParticles() {
-      const maxDist = width < 600 ? 14 : 18;
-      for (let a = 0; a < textParticles.length; a++) {
-        for (let b = a + 1; b < textParticles.length; b++) {
-          let dx = textParticles[a].x - textParticles[b].x;
-          let dy = textParticles[a].y - textParticles[b].y;
-          let dist = dx * dx + dy * dy;
-          if (dist < maxDist * maxDist) {
-            ctx.strokeStyle = 'rgba(255, 42, 85, 0.35)';
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.moveTo(textParticles[a].x, textParticles[a].y);
-            ctx.lineTo(textParticles[b].x, textParticles[b].y);
-            ctx.stroke();
+    function drawPointLines() {
+      const maxDistSq = (width < 500 ? 11 : 14) ** 2;
+      const sampleStep = particles.length > 900 ? 2 : 1;
+
+      ctx.strokeStyle = 'rgba(255, 42, 85, 0.34)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+
+      for (let i = 0; i < particles.length; i += sampleStep) {
+        for (let j = i + 1; j < Math.min(i + 14, particles.length); j += sampleStep) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          if (dx * dx + dy * dy < maxDistSq) {
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
           }
         }
       }
+      ctx.stroke();
     }
 
-    // --- 2. FALLING HEARTS & SPARKLES IN BACKGROUND ---
-    const fallingHearts = [];
-    const sparkles = [];
-
-    class FallingHeart {
+    // --- 2. FALLING HEARTS & SPARKLES ---
+    class Heart {
       constructor() {
         this.reset(true);
       }
 
-      reset(initial = false) {
+      reset(randomY = false) {
         this.x = Math.random() * width;
-        this.y = initial ? Math.random() * height : -30;
-        this.size = Math.random() * 14 + 8;
-        this.speedY = Math.random() * 1.5 + 0.8;
-        this.speedX = Math.random() * 1 - 0.5;
-        this.opacity = Math.random() * 0.6 + 0.3;
-        this.swing = Math.random() * Math.PI * 2;
-        this.color = Math.random() > 0.3 ? '#ff2a55' : '#ff8fa3';
+        this.y = randomY ? Math.random() * height : -24;
+        this.size = Math.random() * 10 + 7;
+        this.vy = Math.random() * 1.2 + 0.7;
+        this.vx = (Math.random() - 0.5) * 0.6;
+        this.phase = Math.random() * Math.PI * 2;
+        this.alpha = Math.random() * 0.5 + 0.25;
+        this.color = Math.random() > 0.35 ? '#ff2a55' : '#ff8fa3';
+      }
+
+      update() {
+        this.phase += 0.03;
+        this.y += this.vy;
+        this.x += this.vx + Math.sin(this.phase) * 0.65;
+        if (this.y > height + 25) this.reset(false);
       }
 
       draw() {
         ctx.save();
         ctx.translate(this.x, this.y);
-        ctx.globalAlpha = this.opacity;
+        ctx.globalAlpha = this.alpha;
         ctx.fillStyle = this.color;
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = this.color;
-
-        const s = this.size / 15;
+        const s = this.size / 16;
         ctx.scale(s, s);
         ctx.beginPath();
         ctx.moveTo(0, 0);
@@ -213,15 +373,6 @@
         ctx.fill();
         ctx.restore();
       }
-
-      update() {
-        this.swing += 0.03;
-        this.y += this.speedY;
-        this.x += Math.sin(this.swing) * 0.8 + this.speedX;
-        if (this.y > height + 30) {
-          this.reset();
-        }
-      }
     }
 
     class Sparkle {
@@ -229,134 +380,178 @@
         this.reset(true);
       }
 
-      reset(initial = false) {
+      reset(randomY = false) {
         this.x = Math.random() * width;
-        this.y = initial ? Math.random() * height : -10;
-        this.size = Math.random() * 2.5 + 0.5;
-        this.speedY = Math.random() * 1.2 + 0.4;
-        this.alpha = Math.random();
-        this.fadeSpeed = Math.random() * 0.03 + 0.01;
+        this.y = randomY ? Math.random() * height : -10;
+        this.r = Math.random() * 2 + 0.6;
+        this.vy = Math.random() * 1.1 + 0.4;
+        this.twinkle = Math.random() * Math.PI * 2;
+        this.speed = Math.random() * 0.05 + 0.02;
+      }
+
+      update() {
+        this.y += this.vy;
+        this.twinkle += this.speed;
+        if (this.y > height + 10) this.reset(false);
       }
 
       draw() {
         ctx.save();
-        ctx.globalAlpha = Math.abs(Math.sin(this.alpha));
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = '#ffd1dc';
+        ctx.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(this.twinkle));
+        ctx.fillStyle = '#fff0f3';
         ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
+    }
 
-      update() {
-        this.y += this.speedY;
-        this.alpha += this.fadeSpeed;
-        if (this.y > height + 10) {
-          this.reset();
-        }
+    const hearts = Array.from({ length: 24 }, () => new Heart());
+    const sparkles = Array.from({ length: 55 }, () => new Sparkle());
+
+    // --- 3. AUDIO & LYRIC SYNC CONTROLS ---
+    const audio = document.getElementById('song-audio');
+    const playBtn = document.getElementById('play-btn');
+    const seekBar = document.getElementById('seek-bar');
+    const timeReadout = document.getElementById('time-readout');
+    const pickAudioBtn = document.getElementById('pick-audio-btn');
+    const audioFileInput = document.getElementById('audio-file-input');
+    const modeBtn = document.getElementById('mode-btn');
+    const nextLineBtn = document.getElementById('next-line-btn');
+    const statusHint = document.getElementById('status-hint');
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function setLyricIndex(newIdx) {
+      const bounded = ((newIdx % LYRICS_TIMELINE.length) + LYRICS_TIMELINE.length) % LYRICS_TIMELINE.length;
+      if (bounded !== currentLineIndex || particles.length === 0) {
+        currentLineIndex = bounded;
+        buildLyricTargets(LYRICS_TIMELINE[currentLineIndex].text);
       }
     }
 
-    for (let i = 0; i < 35; i++) fallingHearts.push(new FallingHeart());
-    for (let i = 0; i < 80; i++) sparkles.push(new Sparkle());
+    function syncLyricToTime(sec) {
+      let idx = 0;
+      for (let i = 0; i < LYRICS_TIMELINE.length; i++) {
+        if (sec >= LYRICS_TIMELINE[i].time) {
+          idx = i;
+        }
+      }
+      setLyricIndex(idx);
+    }
 
-    initTextParticles();
+    pickAudioBtn.addEventListener('click', () => audioFileInput.click());
 
-    function animate() {
-      ctx.fillStyle = 'rgba(5, 5, 8, 0.25)'; // Trail effect
+    audioFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      audio.src = objectUrl;
+      audio.load();
+      statusHint.textContent = `Loaded: ${file.name}`;
+      audio.play().catch(() => {});
+    });
+
+    modeBtn.addEventListener('click', () => {
+      autoSyncLyrics = !autoSyncLyrics;
+      modeBtn.textContent = autoSyncLyrics ? '✨ Mode: Auto Sync' : '👆 Mode: Manual';
+    });
+
+    nextLineBtn.addEventListener('click', () => {
+      autoSyncLyrics = false;
+      modeBtn.textContent = '👆 Mode: Manual';
+      setLyricIndex(currentLineIndex + 1);
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (audio.paused) {
+        audio.play().catch(() => {
+          // If no MP3 file is loaded yet, still run visual lyric progression
+          statusHint.textContent = 'No MP3 found — running visual lyric timer. Tap Select MP3 to add song.';
+        });
+        playBtn.textContent = '⏸ Pause';
+      } else {
+        audio.pause();
+        playBtn.textContent = '▶ Play';
+      }
+    });
+
+    audio.addEventListener('play', () => {
+      playBtn.textContent = '⏸ Pause';
+    });
+
+    audio.addEventListener('pause', () => {
+      playBtn.textContent = '▶ Play';
+    });
+
+    seekBar.addEventListener('input', () => {
+      const dur = audio.duration || 40;
+      const targetSec = (Number(seekBar.value) / 100) * dur;
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = targetSec;
+      } else {
+        fallbackClock = targetSec;
+      }
+      if (autoSyncLyrics) {
+        syncLyricToTime(targetSec);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      buildLyricTargets(LYRICS_TIMELINE[currentLineIndex].text);
+    });
+
+    buildLyricTargets(LYRICS_TIMELINE[0].text);
+
+    function render(now) {
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+      const nowSec = now / 1000;
+
+      const hasAudioTime = !audio.paused && isFinite(audio.currentTime) && audio.currentTime > 0;
+      if (!audio.paused && (!isFinite(audio.duration) || audio.duration === 0)) {
+        fallbackClock += dt;
+      }
+      const activeSec = hasAudioTime ? audio.currentTime : fallbackClock;
+      const totalSec = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 40;
+
+      if (autoSyncLyrics && (!audio.paused || hasAudioTime)) {
+        syncLyricToTime(activeSec);
+      }
+
+      timeReadout.textContent = `${formatTime(activeSec)} / ${formatTime(totalSec)}`;
+      seekBar.value = String(Math.min((activeSec / totalSec) * 100, 100));
+
+      ctx.fillStyle = 'rgba(5, 5, 8, 0.24)';
       ctx.fillRect(0, 0, width, height);
 
-      // Update & draw sparkles
       sparkles.forEach((s) => {
         s.update();
         s.draw();
       });
 
-      // Update & draw falling hearts
-      fallingHearts.forEach((h) => {
+      hearts.forEach((h) => {
         h.update();
         h.draw();
       });
 
-      // Update & draw "I LOVE YOU" point-lines
-      connectParticles();
-      textParticles.forEach((p) => {
-        p.update();
+      drawPointLines();
+      particles.forEach((p) => {
+        p.update(nowSec);
         p.draw();
       });
 
-      requestAnimationFrame(animate);
+      requestAnimationFrame(render);
     }
 
-    animate();
-
-    // --- 3. "LOVE YOU, LOVE YOU" MELODY & VOICE SYNTH ---
-    let isPlaying = false;
-    let songInterval = null;
-    const musicBtn = document.getElementById('music-btn');
-
-    function speakLoveYou() {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance('Love you... love you...');
-        utter.pitch = 1.25;
-        utter.rate = 0.85;
-        utter.volume = 0.9;
-        window.speechSynthesis.speak(utter);
-      }
-    }
-
-    function playRomanticChords() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const audioCtx = new AudioCtx();
-
-      // Sweet romantic arpeggio notes ("Love you, love you" rhythm)
-      const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
-      let step = 0;
-
-      const playStep = () => {
-        if (!isPlaying) {
-          audioCtx.close();
-          return;
-        }
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
-
-        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.55);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.6);
-
-        if (step % 8 === 0) {
-          speakLoveYou();
-        }
-        step++;
-      };
-
-      playStep();
-      songInterval = setInterval(playStep, 500);
-    }
-
-    musicBtn.addEventListener('click', () => {
-      if (!isPlaying) {
-        isPlaying = true;
-        musicBtn.textContent = '⏸ Pause Song';
-        playRomanticChords();
-      } else {
-        isPlaying = false;
-        musicBtn.textContent = '🎵 Play "Love You" Song';
-        clearInterval(songInterval);
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      }
-    });
+    requestAnimationFrame(render);
   </script>
 </body>
 </html>
